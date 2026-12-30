@@ -1,0 +1,8 @@
+# 생성기로 다시 만들 수 있는 큰 데이터
+/human/
+/vet/
+/by_state/
+/volumes/
+*.zip
+__pycache__/
+.DS_Store

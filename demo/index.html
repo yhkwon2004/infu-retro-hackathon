@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>INFU RETRO 병동 현황판 데모</title>
+<meta name="claude:search" content="수액백 무게 데이터를 재생하며 AI가 병상별 수액 상태를 판정하는 간호 스테이션 현황판 데모. 병상 카드에서 남은 양과 끝나는 시각, 이상 유형을 보고, 병상을 고르면 무게 그래프와 남은 시간 예측, 판정 근거를 확인한다. 흰 바탕에 남색을 쓴 병원 대시보드 형태이며, 모델 성능과 전북 시군별 간호사 현황, 데이터 안내 탭이 있다. 수액 모니터링, IV 모니터링 대시보드.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable.min.css">
+<style>
+/* 배치: 위에 조작 줄과 요약, 왼쪽에 병상 카드와 알림 기록, 오른쪽에 고른 병상의 상세. INFUTECH 홈페이지의 색과 글꼴을 따른다. */
+:root{
+  color-scheme:light;
+  --navy:#2A4E8C; --navy-d:#1F3C6E; --navy-l:#E9F0F9;
+  --bg:#FFFFFF; --tint:#F3F7FB;
+  --ink:#1C2738; --ink-2:#3D4A5E; --muted:#5D6A7E;
+  --line:#DFE6EF; --line-2:#C5D0DF;
+  --ok:#16A34A; --oks:#EDF7F0; --wa:#B45F06; --was:#FDF5E7; --dg:#DC2626; --dgs:#FDEFEF; --gr:#5D6A7E; --grs:#EEF1F5;
+  --series-1:#257de0; --series-2:#f47230; --grid:#e7e7e7; --axis:#c2c2c2;
+  --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --r:14px; --r-s:10px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--tint);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.6;letter-spacing:-.01em;word-break:keep-all;overflow-wrap:break-word;-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit;color:inherit;letter-spacing:inherit}
+button{cursor:pointer;background:none;border:0}
+h1,h2,h3{font-weight:700;letter-spacing:-.025em;line-height:1.35;text-wrap:balance}
+:focus-visible{outline:3px solid #9DBDEB;outline-offset:2px;border-radius:6px}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1360px;margin:0 auto;padding:0 24px}
+
+.top{background:var(--bg);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-top:14px;padding-bottom:14px}
+.brand{font-weight:700;color:var(--navy);font-size:17px;letter-spacing:.02em}
+.top h1{font-size:19px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:var(--navy-l);color:var(--navy-d);font-size:13px;font-weight:600}
+.top .clock{margin-left:auto;color:var(--ink-2);font-size:14px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;padding-top:6px}
+.tabs button{padding:10px 16px;border-bottom:3px solid transparent;color:var(--muted);font-weight:600}
+.tabs button[aria-selected="true"]{color:var(--navy);border-bottom-color:var(--navy)}
+main{padding:20px 0 48px}
+.view[hidden]{display:none}
+
+.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:12px 16px}
+.seg{display:inline-flex;border:1px solid var(--line-2);border-radius:var(--r-s);overflow:hidden}
+.seg button{padding:8px 14px;font-weight:600;color:var(--ink-2);background:var(--bg)}
+.seg button[aria-pressed="true"]{background:var(--navy);color:#fff}
+.btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 16px;border-radius:var(--r-s);font-weight:600;background:var(--navy);color:#fff;border:1px solid var(--navy)}
+.btn.line{background:var(--bg);color:var(--navy)}
+.btn:hover{background:var(--navy-d);color:#fff}
+.controls label{display:inline-flex;align-items:center;gap:8px;color:var(--ink-2);font-size:14px}
+.controls select{min-height:40px;padding:0 10px;border:1px solid var(--line-2);border-radius:var(--r-s);background:var(--bg)}
+.controls input[type=range]{width:min(260px,40vw);accent-color:var(--navy)}
+.file{position:relative;overflow:hidden}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.msg{margin-top:10px;padding:10px 14px;border-radius:var(--r-s);background:var(--was);color:#7A4004;font-size:14px}
+.msg.good{background:var(--oks);color:#0F6B33}
+.msg:empty{display:none}
+
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}
+.tile{background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.tile .lb{color:var(--muted);font-size:13.5px}
+.tile .v{font-size:26px;font-weight:700;line-height:1.3}
+.tile .v small{font-size:14px;font-weight:600;color:var(--ink-2);margin-left:4px}
+
+.board{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px;margin-top:14px;align-items:start}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.card{display:block;width:100%;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;border-left:6px solid var(--line-2)}
+.card.ok{border-left-color:var(--ok)} .card.wa{border-left-color:var(--wa)} .card.dg{border-left-color:var(--dg)} .card.gr{border-left-color:var(--gr)} .card.done{border-left-color:var(--navy)}
+.card[aria-pressed="true"]{box-shadow:0 0 0 2px var(--navy)}
+.card .hd{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.card .bed{font-weight:700;font-size:16px}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap}
+.pill svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pill.ok{background:var(--oks);color:#0F6B33} .pill.wa{background:var(--was);color:var(--wa)} .pill.dg{background:var(--dgs);color:var(--dg)} .pill.gr{background:var(--grs);color:var(--gr)} .pill.done{background:var(--navy-l);color:var(--navy-d)}
+.card .drug{color:var(--ink-2);font-size:14px;margin-top:2px}
+.meter{height:8px;border-radius:4px;background:var(--grs);margin:10px 0 8px;overflow:hidden}
+.meter i{display:block;height:100%;border-radius:4px;background:var(--navy)}
+.meter i.low{background:var(--wa)}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+.kv div span{display:block;color:var(--muted);font-size:13px}
+.kv div b{font-size:15.5px}
+.card .sub{margin-top:6px;color:var(--muted);font-size:13.5px}
+
+.panel{background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px}
+.panel h2{font-size:18px}
+.panel h3{font-size:15.5px;margin:18px 0 6px}
+.panel .desc{color:var(--ink-2);font-size:14px}
+.why{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
+.why div{background:var(--tint);border-radius:var(--r-s);padding:8px 12px}
+.why span{display:block;color:var(--muted);font-size:13px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--ink-2);font-size:13.5px;margin-bottom:2px}
+.legend i{display:inline-block;width:14px;height:0;border-top:2px solid;vertical-align:middle;margin-right:5px}
+.legend i.dash{border-top-style:dashed}
+.legend i.sq{height:10px;width:10px;border:0;border-radius:2px}
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;font-size:13px;line-height:1.5;padding:6px 10px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-100%);z-index:2}
+.tip[hidden]{display:none}
+.strip{display:grid;grid-template-columns:64px 1fr;gap:4px 8px;align-items:center;font-size:13px;color:var(--muted)}
+.strip svg{width:100%;height:14px;display:block;border-radius:3px}
+details{margin-top:14px}
+summary{cursor:pointer;color:var(--navy);font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;background:var(--tint)}
+td.r,th.r{text-align:right}
+.scroll{overflow-x:auto}
+.log{margin-top:16px}
+.log ul{list-style:none;max-height:300px;overflow:auto}
+.log li{display:grid;grid-template-columns:52px 1fr;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.log time{color:var(--muted)}
+.log .empty{color:var(--muted);padding:10px 0}
+.match{font-size:12.5px;font-weight:600;padding:1px 8px;border-radius:999px;background:var(--oks);color:#0F6B33;margin-left:6px;white-space:nowrap}
+.match.no{background:var(--was);color:var(--wa)}
+.note{color:var(--muted);font-size:13.5px;margin-top:10px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:14px}
+.stat .v{font-size:30px;font-weight:700}
+.field{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--ink-2)}
+.field input[type=text]{min-height:40px;padding:0 10px;border:1px solid var(--line-2);border-radius:var(--r-s)}
+pre{background:var(--tint);border-radius:var(--r-s);padding:10px 12px;font-size:13.5px;overflow-x:auto}
+@media (max-width:1020px){.board,.grid2{grid-template-columns:1fr}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.wrap{padding:0 16px}.tiles{grid-template-columns:1fr 1fr}.tile .v{font-size:22px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <span class="brand">INFUTECH</span>
+    <h1>INFU RETRO 병동 현황판 데모</h1>
+    <span class="chip">가상 데이터 재생</span>
+    <span class="clock num" id="clock"></span>
+  </div>
+  <div class="wrap tabs" role="tablist" aria-label="화면">
+    <button type="button" role="tab" id="tab-board" data-tab="board" aria-selected="true">현황판</button>
+    <button type="button" role="tab" id="tab-model" data-tab="model" aria-selected="false">모델 성능</button>
+    <button type="button" role="tab" id="tab-jeonbuk" data-tab="jeonbuk" aria-selected="false">전북 현황</button>
+    <button type="button" role="tab" id="tab-data" data-tab="data" aria-selected="false">데이터 안내</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- 현황판 -->
+  <section class="view" id="view-board">
+    <div class="controls">
+      <div class="seg" role="group" aria-label="대상">
+        <button type="button" id="mode-human" data-mode="human" aria-pressed="true">사람 병원</button>
+        <button type="button" id="mode-vet" data-mode="vet" aria-pressed="false">동물병원 (실증 대비)</button>
+      </div>
+      <button type="button" class="btn" id="play">일시정지</button>
+      <label>재생 속도
+        <select id="speed"><option value="60">1초에 1분</option><option value="300" selected>1초에 5분</option><option value="900">1초에 15분</option></select>
+      </label>
+      <label>경과 시간 <input type="range" id="seek" min="0" max="100" step="30" value="0"> <span class="num" id="seek-t"></span></label>
+      <button type="button" class="btn line" id="next-alarm">다음 이상으로 이동</button>
+      <span class="btn line file">세션 파일 불러오기<input type="file" id="upload" accept=".csv,text/csv" aria-label="30초 요약 형식의 세션 CSV 파일 불러오기"></span>
+    </div>
+    <div class="msg" id="upload-msg" role="status"></div>
+
+    <div class="tiles" id="tiles"></div>
+
+    <div class="board">
+      <div>
+        <div class="cards" id="cards"></div>
+        <div class="panel log">
+          <h2>알림 기록</h2>
+          <p class="desc">같은 이상이 1분 이어지면 알림으로 남깁니다. 흔들림은 알리지 않습니다.</p>
+          <ul id="log"></ul>
+        </div>
+      </div>
+      <div class="panel" id="detail"></div>
+    </div>
+  </section>
+
+  <!-- 모델 성능 -->
+  <section class="view" id="view-model" hidden>
+    <div class="panel">
+      <h2>학습에 쓰지 않은 세션으로 확인한 성능</h2>
+      <p class="desc" id="model-desc"></p>
+      <div class="grid2">
+        <div>
+          <h3>상태 판별</h3>
+          <div class="tiles" style="grid-template-columns:1fr 1fr;margin-top:6px" id="model-tiles"></div>
+          <div class="scroll" style="margin-top:12px"><table id="f1-table"></table></div>
+        </div>
+        <div>
+          <h3>남은 시간 예측의 평균 오차 (분)</h3>
+          <div class="chart" id="mae-chart"></div>
+          <div class="scroll"><table id="mae-table"></table></div>
+        </div>
+      </div>
+      <p class="note">모든 수치는 물리 모델로 만든 가상 데이터의 test 분할 기준입니다. 임상 성능이 아닙니다. 이 데모의 모델은 가상 데이터로 학습한 경량 랜덤포레스트이며, INFU RETRO 기기 안에서 실행되는 CNN과는 다른 모델입니다.</p>
+    </div>
+  </section>
+
+  <!-- 전북 현황 -->
+  <section class="view" id="view-jeonbuk" hidden>
+    <div class="panel">
+      <h2>전북 시군별 인구 1,000명당 활동 간호사</h2>
+      <p class="desc">공공데이터에서 내려받은 파일을 불러오면 시군별 값을 계산해 보여 줍니다. 간호사가 적은 시군일수록 순회 사이의 공백이 크다고 보고 도입 우선 지역을 정합니다.</p>
+      <div class="controls" style="margin-top:12px;border:0;padding:0">
+        <span class="btn line file">시군별 파일 불러오기<input type="file" id="jb-file" accept=".csv,text/csv" aria-label="전북 시군별 인구와 활동 간호사 수 CSV 파일 불러오기"></span>
+        <label class="field" style="flex-direction:row;align-items:center">기준 시점과 출처 <input type="text" id="jb-asof" placeholder="예: 2026년 6월, 건강보험심사평가원" size="34"></label>
+      </div>
+      <div class="msg" id="jb-msg" role="status"></div>
+      <div id="jb-out">
+        <h3>파일 형식</h3>
+        <p class="desc">첫 줄에 아래 세 항목이 있는 CSV 파일입니다. 열 순서는 상관없습니다.</p>
+        <pre>시군,인구,활동간호사수
+전주시,…,…
+익산시,…,…</pre>
+        <p class="note">활동 간호사 수는 건강보험심사평가원 보건의료빅데이터개방시스템에서, 인구는 국가통계포털(KOSIS) 주민등록인구현황에서 내려받습니다. 전국 평균 5.84명은 대한간호협회 분석 기준입니다(전라일보 2026.5.6, 5.13).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 데이터 안내 -->
+  <section class="view" id="view-data" hidden>
+    <div class="panel">
+      <h2>이 데모가 쓰는 데이터</h2>
+      <p class="desc">원본 데이터와 가상 데이터를 구분해 적습니다.</p>
+      <div class="scroll" style="margin-top:12px"><table>
+        <thead><tr><th>구분</th><th>데이터</th><th>쓰임</th><th>기준과 한계</th></tr></thead>
+        <tbody>
+          <tr><td>가상</td><td>시뮬레이션 학습 데이터셋<br>사람 병원 20,000세션, 동물병원 250세션</td><td>현황판 재생, 상태 판별과 남은 시간 예측 모델 학습</td><td>2026-12-30 생성. 물리 모델로 만든 값이며 실제 환자 측정값이 아닙니다.</td></tr>
+          <tr><td>실측</td><td>원광대학교 간호학과 협력 모의 임상 데이터<br>모의 마네킹 학습 2,000시간, 약물 30종, 검증 250회</td><td>기기 알고리즘 학습과 검증. 이 데모에는 들어 있지 않습니다.</td><td>시제품 실험실 결과이며 임상 성능이 아닙니다.</td></tr>
+          <tr><td>공공</td><td>전북 시군별 활동 간호사 수와 인구</td><td>전북 현황 탭의 도입 우선 지역 계산</td><td>내려받은 파일의 기준 시점을 함께 적습니다.</td></tr>
+        </tbody>
+      </table></div>
+      <h3>현황판에서 재생하는 세션</h3>
+      <p class="desc">학습에 쓰지 않은 test 분할에서 고른 세션입니다. 병상마다 30초 간격의 요약 값을 차례로 읽어 AI가 판정합니다. 정답은 시뮬레이터가 알고 있는 실제 상태입니다. 모든 병상이 가상 시각 09:00에 수액을 시작한 것으로 두고 재생합니다.</p>
+      <div class="scroll" style="margin-top:8px"><table id="sess-table"></table></div>
+      <p class="note">INFU RETRO는 감시하고 알리는 기기입니다. 유량을 제어하지 않으며 의료진의 확인을 대신하지 않습니다.</p>
+    </div>
+  </section>
+</main>
+
+<script src="demo_data.js"></script>
+<script>
+(() => {
+  'use strict';
+  const D = window.DEMO_DATA;
+  const $ = id => document.getElementById(id);
+  if (!D) { document.querySelector('main').innerHTML = '<div class="panel"><h2>데이터 파일을 찾지 못했습니다</h2><p class="desc">demo_data.js 파일이 index.html 과 같은 폴더에 있어야 합니다.</p></div>'; return; }
+
+  const F = D.features, FI = Object.fromEntries(F.map((f, i) => [f, i])), MISSING = D.missing;
+  const DERIVED = ['is_dial', 'flow_ratio_drop', 'est_remaining_pct'];
+  const SHOW = ['t_sec', 'hour_of_day', 'label', 'y_true_weight_g', 'y_true_volume_ml', 'y_remaining_to_target_ml', 'y_remaining_time_actual_min', 'y_flow_ratio', 'y_sway_amp_max_deg', 'y_motion', 'y_event'];
+
+  /* ---------- 이름 ---------- */
+  const KO = { normal: '정상', sway: '흔들림 감지', slow_flow: '유속 느림', occlusion: '폐색 의심', fast_flow: '급속 주입 의심', low_volume: '잔량 부족', line_pull: '외력 감지', sensor_error: '신호 끊김', complete: '투여 완료' };
+  const SEV = { normal: 'ok', sway: 'ok', slow_flow: 'wa', low_volume: 'wa', line_pull: 'wa', occlusion: 'dg', fast_flow: 'dg', sensor_error: 'gr', complete: 'done' };
+  const CHECK = { slow_flow: '줄이 눌렸는지, 주사 부위가 부었는지 확인', occlusion: '줄이 막히거나 꺾였는지 확인', fast_flow: '조절기가 풀렸거나 줄이 빠졌는지 확인', low_volume: '수액백을 바꿀 준비', line_pull: '줄과 수액백의 상태 확인', sensor_error: '전원과 통신 상태 확인' };
+  const SEV_KO = { ok: '정상', wa: '주의', dg: '응급', gr: '신호 끊김', done: '완료' };
+  const RANK = { dg: 0, wa: 1, gr: 2, ok: 3, done: 4 };
+  const FLUID = { 'NS_0.9%': '생리식염수 0.9%', 'NS_0.45%': '0.45% 식염수', 'NaCl_3%': '3% 식염수', Hartmann_LR: '하트만 용액', PlasmaSolutionA: '플라스마솔루션 A', D5W: '5% 포도당', D5NS: '5% 포도당 식염수', 'D5_0.45NS': '5% 포도당 0.45% 식염수', 'D2.5_0.45NS': '2.5% 포도당 0.45% 식염수', Hartmann_D5: '하트만 덱스', D10W: '10% 포도당', 'Mannitol_20%': '20% 만니톨', 'AminoAcid_10%': '10% 아미노산', TPN_3in1: '종합영양수액', 'Lipid_20%': '20% 지질', 'Albumin_5%': '5% 알부민', 'Albumin_20%': '20% 알부민', 'HES_6%': '6% HES', Antibiotic_NS: '항생제 혼합 식염수', PRBC: '농축적혈구', WholeBlood: '전혈', FFP: '신선동결혈장' };
+  const WHERE = { ward: '일반 병동', icu: '중환자실', er: '응급실', outpatient: '주사실', recovery: '회복실', ward_cage: '입원장', icu_cage: '집중치료 입원장', surgery: '수술실', treatment_room: '처치실' };
+  const POLE = { wheeled_pole: '바퀴형 폴대', bed_pole: '침대 폴대', ceiling_hook: '천장 걸이', cage_hook: '입원장 걸이', floor_pole: '바닥 폴대', table_pole: '수술대 폴대' };
+  const WHO = { adult: '성인', elderly: '고령', pediatric: '소아', dog: '개', cat: '고양이' };
+  const MOTION = { still: '정지', arm_move: '팔 움직임', bed_move: '침대 움직임', bump: '부딪힘', walking: '보행', handling: '의료진 조작', limb_move: '다리 움직임', cage_move: '입원장 움직임', transport: '이동' };
+  const ICON = {
+    ok: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', wa: '<path d="M12 4 2.8 20h18.4zM12 10v4.5M12 17.3v.2"/>',
+    dg: '<path d="M7 18v-5a5 5 0 0 1 10 0v5M5 21h14v-3H5zM12 3v2M4.5 6.5 6 8M19.5 6.5 18 8"/>',
+    gr: '<path d="m3 3 18 18M6 13.2a9 9 0 0 1 5-2.3M2.5 9.5A14 14 0 0 1 7 6.7M12 5.9a14 14 0 0 1 9.5 3.6M12 20v.1"/>',
+    done: '<circle cx="12" cy="12" r="8.5"/><path d="m8 12.3 2.8 2.8L16 9.8"/>',
+  };
+  const pill = (sev, text) => `<span class="pill ${sev}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[sev]}</svg>${text}</span>`;
+
+  /* ---------- 추론: 내보낸 트리를 그대로 따라 내려간다 ---------- */
+  const leaf = (t, x) => { let n = 0; while (t.l[n] !== -1) { const v = x[t.f[n]]; n = (v == null ? MISSING : v) <= t.t[n] ? t.l[n] : t.r[n]; } return t.v[n]; };
+  function infer(model, rows) {
+    const nL = model.labels.length, lab = [], rem = [];
+    for (const x of rows) {
+      const votes = new Array(nL).fill(0);
+      for (const t of model.clf) votes[leaf(t, x)]++;
+      const k = votes.indexOf(Math.max(...votes)), name = model.labels[k];
+      let s = 0; for (const t of model.reg) s += leaf(t, x);
+      lab.push(name); rem.push(name === 'complete' ? 0 : Math.max(0, s / model.reg.length));
+    }
+    return { lab, rem };
+  }
+
+  /* ---------- 세션 준비 ---------- */
+  function prepare(sess, mode, idx, uploaded) {
+    const { lab, rem } = infer(D[mode], sess.x), n = sess.x.length, m = sess.meta, col = f => sess.x.map(r => r[FI[f]]);
+    const alarms = [];            // 같은 이상이 두 창(1분) 이어지면 알림
+    for (let i = 1; i < n; i++) {
+      const s = SEV[lab[i]];
+      if ((s === 'wa' || s === 'dg' || s === 'gr') && lab[i - 1] === lab[i] && (i < 2 || lab[i - 2] !== lab[i])) alarms.push(i);
+    }
+    return { mode, meta: m, n, lab, rem, alarms, uploaded: !!uploaded,
+      name: uploaded ? '불러온 세션' : mode === 'vet' ? `입원장 ${idx + 1}` : `301호 ${idx + 1}번`,
+      t: sess.show.t_sec || sess.x.map((_, i) => (i + 1) * 30), hour: sess.show.hour_of_day, truth: sess.show.label,
+      actual: sess.show.y_remaining_time_actual_min, motion: sess.show.y_motion,
+      wInst: col('weight_g'), wMed: col('weight_median_g'), wStd: col('weight_std_g'), gyro: col('gyro_rms_dps'),
+      estRem: col('est_remaining_ml'), estPct: col('est_remaining_pct'), gtt: col('remain_time_gtt_min'),
+      flowDrop: col('flow_drop_ml_per_h'), flowW: col('flow_weight_ml_per_h'), ratio: col('flow_ratio_drop'), rx: col('prescribed_ml_per_h') };
+  }
+  const beds = { human: D.human.sessions.map((s, i) => prepare(s, 'human', i)), vet: D.vet.sessions.map((s, i) => prepare(s, 'vet', i)) };
+
+  /* ---------- 상태 (새 버전이 올라와도 이어지게 저장) ---------- */
+  const st = { mode: 'human', t: 1500, speed: 300, sel: 0, tab: 'board', playing: !matchMedia('(prefers-reduced-motion: reduce)').matches };
+  const list = () => beds[st.mode];
+  const maxT = () => Math.max(...list().map(b => b.n * 30));
+  const idxAt = (b, t) => Math.min(b.n - 1, Math.max(0, Math.floor(t / 30) - 1));
+  const ended = (b, t) => t >= b.n * 30;
+
+  /* ---------- 표시 형식 ---------- */
+  const fmtMin = m => m == null || !isFinite(m) ? '계산 중' : m < 1 ? '곧' : m < 60 ? `${Math.round(m)}분` : `${Math.floor(m / 60)}시간 ${Math.round(m % 60)}분`;
+  const fmtClock = (b, i) => { const m = 9 * 60 + Math.floor(b.t[i] / 60); return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };   // 모든 병상이 09:00 에 시작한 것으로 둔다
+  const fmtEl = s => `${Math.floor(s / 3600)}:${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}`;
+  const n0 = (v, u = '') => v == null || !isFinite(v) ? '값 없음' : `${Math.round(v).toLocaleString('ko-KR')}${u}`;
+  const n1 = (v, u = '') => v == null || !isFinite(v) ? '값 없음' : `${v.toFixed(1)}${u}`;
+  const drug = m => `${FLUID[m.fluid_type] || m.fluid_type} ${m.bag_volume_ml} mL`;
+  const who = m => m.species ? `${WHO[m.species]} ${m.body_weight_kg} kg` : (WHO[m.patient_group] || '');
+
+  /* ---------- 요약과 병상 카드 ---------- */
+  function renderBoard() {
+    const bs = list(), now = bs.map(b => { const i = idxAt(b, st.t), end = ended(b, st.t), lab = end ? 'complete' : b.lab[i]; return { b, i, lab, sev: SEV[lab] }; });
+    const cnt = s => now.filter(x => x.sev === s).length, live = now.filter(x => x.sev !== 'done');
+    const soon = live.filter(x => x.sev !== 'gr').sort((a, b) => a.b.rem[a.i] - b.b.rem[b.i])[0];
+    $('tiles').innerHTML = [
+      ['감시 중', `${live.length}<small>병상</small>`], ['응급', `${cnt('dg')}<small>건</small>`], ['주의', `${cnt('wa') + cnt('gr')}<small>건</small>`],
+      ['가장 먼저 끝나는 병상', soon ? `${soon.b.name}<small>${fmtMin(soon.b.rem[soon.i])} 후</small>` : '없음'],
+    ].map(([l, v]) => `<div class="tile"><div class="lb">${l}</div><div class="v num">${v}</div></div>`).join('');
+
+    const order = now.map((x, k) => ({ ...x, k })).sort((a, b) => RANK[a.sev] - RANK[b.sev] || a.b.rem[a.i] - b.b.rem[b.i]);
+    $('cards').innerHTML = order.map(({ b, i, lab, sev, k }) => {
+      const pct = Math.max(0, Math.min(100, sev === 'done' ? 0 : b.estPct[i] ?? 0)), r = b.ratio[i];
+      return `<button type="button" class="card ${sev}" data-k="${k}" aria-pressed="${k === st.sel}">
+        <div class="hd"><span class="bed">${b.name}</span>${pill(sev, KO[lab])}</div>
+        <div class="drug">${drug(b.meta)}${who(b.meta) ? ' · ' + who(b.meta) : ''}</div>
+        <div class="meter" role="img" aria-label="남은 양 ${Math.round(pct)}%"><i class="${pct < 10 ? 'low' : ''}" style="width:${pct}%"></i></div>
+        <div class="kv num"><div><span>남은 양</span><b>${sev === 'done' ? '0 mL' : sev === 'gr' ? '값 없음' : n0(b.estRem[i], ' mL')}</b></div>
+          <div><span>끝나는 시각</span><b>${sev === 'done' ? '끝남' : fmtMin(b.rem[i]) + (b.rem[i] >= 1 ? ' 후' : '')}</b></div></div>
+        <div class="sub num">${sev === 'done' ? '기록이 끝났습니다' : lab === 'sway' ? '흔들림으로 판단해 알리지 않습니다' : `유속 ${n0(b.flowDrop[i], ' mL/h')}${r != null && isFinite(r) ? ` · 처방의 ${Math.round(r * 100)}%` : ''}`}</div>
+      </button>`;
+    }).join('');
+    renderLog(); renderDetail();
+    const ref = bs[0], i0 = idxAt(ref, st.t);
+    $('clock').textContent = `가상 시각 ${fmtClock(ref, i0)} · 경과 ${fmtEl(st.t)}`;
+    $('seek').max = maxT(); $('seek').value = st.t; $('seek-t').textContent = `${fmtEl(st.t)} / ${fmtEl(maxT())}`;
+    $('play').textContent = st.playing ? '일시정지' : '재생';
+  }
+
+  function renderLog() {
+    const items = [];
+    list().forEach(b => b.alarms.forEach(i => { if (b.t[i] <= st.t) items.push({ b, i }); }));
+    items.sort((a, c) => c.b.t[c.i] - a.b.t[a.i]);
+    $('log').innerHTML = items.length ? items.slice(0, 40).map(({ b, i }) => {
+      const lab = b.lab[i], tr = b.truth && b.truth[i], same = tr === lab;
+      return `<li><time class="num">${fmtClock(b, i)}</time><div><b>${b.name}</b> ${pill(SEV[lab], KO[lab])}${tr ? `<span class="match ${same ? '' : 'no'}">${same ? '정답과 일치' : `정답은 ${KO[tr] || tr}`}</span>` : ''}<br><span style="color:var(--ink-2)">${CHECK[lab] || ''}</span></div></li>`;
+    }).join('') : '<li class="empty" style="display:block">아직 알림이 없습니다.</li>';
+  }
+
+  /* ---------- 차트 ---------- */
+  const W = 640, PL = 52, PR = 14, PT = 10, PB = 26;
+  function niceTicks(lo, hi, n = 4) { const span = hi - lo || 1, raw = span / n, p = 10 ** Math.floor(Math.log10(raw)), f = raw / p, step = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p, out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(6)); return out; }
+  function lineChart(host, o) {             // o: {id, t(초), upto, lo, hi, H, unit, series:[{name,color,width,dash,vals}]}
+    const H = o.H || 200, x = s => PL + (s / o.tmax) * (W - PL - PR), y = v => PT + (1 - (Math.min(o.hi, Math.max(o.lo, v)) - o.lo) / (o.hi - o.lo)) * (H - PT - PB);
+    const stepH = o.tmax > 4 * 3600 ? 3600 : o.tmax > 2 * 3600 ? 1800 : 900, xt = []; for (let s = 0; s <= o.tmax; s += stepH) xt.push(s);
+    const path = vals => { let d = '', pen = false; for (let i = 0; i <= o.upto; i++) { const v = vals[i]; if (v == null || !isFinite(v)) { pen = false; continue; } d += `${pen ? 'L' : 'M'}${x(o.t[i]).toFixed(1)} ${y(v).toFixed(1)}`; pen = true; } return d; };
+    const last = s => { for (let i = o.upto; i >= 0; i--) if (s.vals[i] != null && isFinite(s.vals[i])) return i; return -1; };
+    host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.label}">
+      ${niceTicks(o.lo, o.hi).map(v => `<line x1="${PL}" x2="${W - PR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${PL - 8}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="var(--muted)">${v.toLocaleString('ko-KR')}</text>`).join('')}
+      ${xt.map(s => `<text x="${x(s)}" y="${H - 8}" text-anchor="middle" font-size="12" fill="var(--muted)">${fmtEl(s)}</text>`).join('')}
+      <line x1="${PL}" x2="${W - PR}" y1="${H - PB}" y2="${H - PB}" stroke="var(--axis)"/>
+      ${o.series.map(s => `<path d="${path(s.vals)}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2}" stroke-linejoin="round" stroke-linecap="round" ${s.dash ? 'stroke-dasharray="6 4"' : ''}/>`).join('')}
+      ${o.series.filter(s => s.dot).map(s => { const i = last(s); return i < 0 ? '' : `<circle cx="${x(o.t[i])}" cy="${y(s.vals[i])}" r="5" fill="${s.color}" stroke="#fff" stroke-width="2"/>`; }).join('')}
+      <line class="cross" x1="0" x2="0" y1="${PT}" y2="${H - PB}" stroke="var(--ink-2)" stroke-width="1" visibility="hidden"/>
+      <rect class="hit" x="${PL}" y="${PT}" width="${W - PL - PR}" height="${H - PT - PB}" fill="transparent"/>
+    </svg><div class="tip" hidden></div>`;
+    const svg = host.firstElementChild, cross = svg.querySelector('.cross'), tip = host.lastElementChild;
+    const show = ev => {
+      const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * W, s = (px - PL) / (W - PL - PR) * o.tmax;
+      const i = Math.min(o.upto, Math.max(0, Math.round(s / 30) - 1));
+      cross.setAttribute('x1', x(o.t[i])); cross.setAttribute('x2', x(o.t[i])); cross.setAttribute('visibility', 'visible');
+      tip.hidden = false; tip.style.left = `${x(o.t[i]) / W * 100}%`; tip.style.top = `${PT / H * 100 + 4}%`;
+      tip.innerHTML = `<b>경과 ${fmtEl(o.t[i])}</b><br>` + o.series.map(sr => `${sr.name} ${sr.vals[i] == null || !isFinite(sr.vals[i]) ? '값 없음' : o.fmt(sr.vals[i])}`).join('<br>');
+      const tw = tip.offsetWidth / 2, hw = host.clientWidth, cx = x(o.t[i]) / W * hw; tip.style.transform = `translate(${cx < tw ? -cx : cx + tw > hw ? -(tip.offsetWidth - (hw - cx)) : -tw}px, 0)`;
+    };
+    svg.querySelector('.hit').addEventListener('pointermove', show);
+    svg.querySelector('.hit').addEventListener('pointerleave', () => { cross.setAttribute('visibility', 'hidden'); tip.hidden = true; });
+  }
+  const STRIP = { ok: '#D9E3EF', sway: '#8FB0E3', wa: '#E0A63A', dg: '#DC2626', gr: '#5D6A7E', done: '#2A4E8C' };
+  const stripKey = lab => lab === 'sway' ? 'sway' : SEV[lab] || 'ok';
+  function strip(labs, upto, n) {
+    let out = '', s = 0;
+    for (let i = 1; i <= upto + 1; i++) if (i > upto || stripKey(labs[i]) !== stripKey(labs[s])) { out += `<rect x="${s / n * 100}%" width="${(i - s) / n * 100}%" height="14" fill="${STRIP[stripKey(labs[s])]}"/>`; s = i; }
+    return `<svg role="img" aria-label="시간에 따른 상태">${out}</svg>`;
+  }
+
+  /* ---------- 상세 ---------- */
+  function renderDetail() {
+    const bs = list(); if (st.sel >= bs.length) st.sel = 0;
+    const b = bs[st.sel], i = idxAt(b, st.t), end = ended(b, st.t), lab = end ? 'complete' : b.lab[i], sev = SEV[lab], m = b.meta, tr = b.truth && b.truth[i];
+    const el = $('detail');
+    if (!el.dataset.k || el.dataset.k !== `${st.mode}-${st.sel}`) {
+      el.dataset.k = `${st.mode}-${st.sel}`;
+      el.innerHTML = `<div class="hd" style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><h2 id="d-title"></h2><span id="d-pill"></span></div>
+        <p class="desc" id="d-desc"></p>
+        <h3>판정 근거</h3><div class="why num" id="d-why"></div><p class="note" id="d-truth"></p>
+        <h3>수액백 무게 (g)</h3>
+        <div class="legend"><span><i style="border-color:var(--axis)"></i>순간 측정값</span><span><i style="border-color:var(--series-1)"></i>30초 중앙값</span></div>
+        <div class="chart" id="c-weight"></div>
+        <h3>끝날 때까지 남은 시간 (분)</h3>
+        <div class="legend"><span><i style="border-color:var(--series-1)"></i>AI 예측</span><span><i style="border-color:var(--series-2)"></i>방울 수 공식</span><span><i class="dash" style="border-color:var(--muted)"></i>실제</span></div>
+        <div class="chart" id="c-remain"></div>
+        <h3>상태 변화</h3>
+        <div class="strip"><span>AI 판정</span><div id="s-ai"></div><span>정답</span><div id="s-truth"></div></div>
+        <div class="legend" style="margin-top:8px">${[['ok', '정상'], ['sway', '흔들림'], ['wa', '주의'], ['dg', '응급'], ['gr', '신호 끊김'], ['done', '완료']].map(([k, t]) => `<span><i class="sq" style="background:${STRIP[k]}"></i>${t}</span>`).join('')}</div>
+        <details><summary>최근 값 표로 보기</summary><div class="scroll" style="margin-top:8px"><table id="d-table"></table></div></details>
+        <p class="note" id="d-src"></p>`;
+    }
+    $('d-title').textContent = `${b.name} · ${drug(m)}`;
+    $('d-pill').innerHTML = pill(sev, KO[lab]);
+    $('d-desc').textContent = [who(m), WHERE[m.care_setting], POLE[m.pole_type], `${m.drop_factor} gtt/mL`, `처방 ${n0(b.rx[i], ' mL/h')}`, m.set_type === 'dial_regulator' ? '다이얼식 조절기' : '롤러 클램프'].filter(Boolean).join(' · ');
+    const why = [['방울 기준 유속', `${n0(b.flowDrop[i], ' mL/h')}${b.ratio[i] != null && isFinite(b.ratio[i]) ? ` (처방의 ${Math.round(b.ratio[i] * 100)}%)` : ''}`], ['무게 기준 유속', n0(b.flowW[i], ' mL/h')],
+      ['흔들림 각속도', n1(b.gyro[i], ' 도/초')], ['30초 무게 표준편차', n1(b.wStd[i], ' g')], ['추정 잔량', `${n0(b.estRem[i], ' mL')}${b.estPct[i] != null ? ` (${Math.round(b.estPct[i])}%)` : ''}`], ['끝나는 시각', sev === 'done' ? '끝남' : `${fmtMin(b.rem[i])} 후`]];
+    $('d-why').innerHTML = why.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+    $('d-truth').textContent = end ? '이 세션의 기록이 끝났습니다.' : tr ? `정답(시뮬레이터가 아는 실제 상태): ${KO[tr] || tr}${b.motion && b.motion[i] && b.motion[i] !== 'still' ? ` · 움직임: ${MOTION[b.motion[i]] || b.motion[i]}` : ''}. ${tr === lab ? 'AI 판정과 같습니다.' : 'AI 판정과 다릅니다.'}` : '불러온 파일에 정답 열이 없어 비교하지 않습니다.';
+
+    const fin = v => v != null && isFinite(v), med = b.wMed.filter(fin), lo = Math.min(...med), hi = Math.max(...med), pad = Math.max(5, (hi - lo) * .06), tmax = b.n * 30;
+    lineChart($('c-weight'), { label: `${b.name} 수액백 무게`, t: b.t, tmax, upto: i, lo: lo - pad, hi: hi + pad, H: 210, fmt: v => `${v.toFixed(1)} g`,
+      series: [{ name: '순간 측정값', color: 'var(--axis)', width: 1, vals: b.wInst }, { name: '30초 중앙값', color: 'var(--series-1)', vals: b.wMed, dot: true }] });
+    const act = (b.actual || []).filter(fin), top = Math.max(60, (act.length ? act[0] : Math.max(...b.rem)) * 1.35);
+    lineChart($('c-remain'), { label: `${b.name} 남은 시간 예측`, t: b.t, tmax, upto: i, lo: 0, hi: top, H: 210, fmt: v => fmtMin(v),
+      series: [{ name: '실제', color: 'var(--muted)', dash: true, width: 1.5, vals: b.actual || [] }, { name: '방울 수 공식', color: 'var(--series-2)', vals: b.gtt }, { name: 'AI 예측', color: 'var(--series-1)', vals: b.rem, dot: true }] });
+    $('s-ai').innerHTML = strip(b.lab, i, b.n); $('s-truth').innerHTML = b.truth && b.truth[0] ? strip(b.truth, i, b.n) : '<span style="font-size:13px">정답 없음</span>';
+    const rows = []; for (let k = i; k >= Math.max(0, i - 9); k--) rows.push(`<tr><td class="num">${fmtEl(b.t[k])}</td><td class="r num">${n1(b.wMed[k])}</td><td>${KO[b.lab[k]]}</td><td>${b.truth && b.truth[k] ? KO[b.truth[k]] || b.truth[k] : ''}</td><td class="r num">${fmtMin(b.rem[k])}</td><td class="r num">${fmtMin(b.gtt[k])}</td><td class="r num">${b.actual && fin(b.actual[k]) ? fmtMin(b.actual[k]) : ''}</td></tr>`);
+    $('d-table').innerHTML = `<thead><tr><th>경과</th><th class="r">무게 중앙값 (g)</th><th>AI 판정</th><th>정답</th><th class="r">AI 예측</th><th class="r">방울 수 공식</th><th class="r">실제</th></tr></thead><tbody>${rows.join('')}</tbody>`;
+    $('d-src').textContent = b.uploaded ? `불러온 파일 · 세션 ${m.session_id || ''}` : `가상 데이터 · 세션 ${m.session_id} · test 분할 · 2026-12-30 생성`;
+  }
+
+  /* ---------- 모델 성능 ---------- */
+  function renderModel() {
+    const M = D[st.mode].metrics, nm = st.mode === 'vet' ? '동물병원' : '사람 병원';
+    $('model-desc').textContent = `${nm} 가상 데이터. 학습 ${M.train_sessions.toLocaleString('ko-KR')}세션(${M.train_rows.toLocaleString('ko-KR')}행), 시험 ${M.test_sessions.toLocaleString('ko-KR')}세션(${M.test_rows.toLocaleString('ko-KR')}행). 현황판의 대상 선택에 따라 바뀝니다.`;
+    $('model-tiles').innerHTML = `<div class="tile stat"><div class="lb">정확도</div><div class="v num">${(M.label_accuracy * 100).toFixed(1)}%</div></div><div class="tile stat"><div class="lb">상태별 F1 평균</div><div class="v num">${M.label_macro_f1.toFixed(3)}</div></div>`;
+    $('f1-table').innerHTML = `<thead><tr><th>상태</th><th class="r">F1</th></tr></thead><tbody>${Object.keys(KO).map(k => `<tr><td>${KO[k]}</td><td class="r num">${M.label_f1[k] != null ? M.label_f1[k].toFixed(2) : ''}</td></tr>`).join('')}</tbody>`;
+    const bars = [['AI 예측', M.remain_mae_ai, M.remain_medae_ai, true], ['처방 속도 기준', M.remain_mae_plan, M.remain_medae_plan], ['방울 수 공식', M.remain_mae_gtt, M.remain_medae_gtt]], mx = Math.max(...bars.map(b => b[1])), H = 46 * bars.length + 16;
+    $('mae-chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="남은 시간 예측 평균 오차 비교">${bars.map(([n, v, , on], k) => { const w = v / mx * (W - 230), yy = 14 + k * 46; return `<text x="0" y="${yy + 16}" font-size="14" fill="var(--ink)">${n}</text><path d="M130 ${yy}h${Math.max(4, w - 4)}a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4h-${Math.max(4, w - 4)}z" fill="${on ? 'var(--series-1)' : 'var(--axis)'}"><title>${n} ${v}분</title></path><text x="${138 + w}" y="${yy + 16}" font-size="14" font-weight="600" fill="var(--ink)">${v.toFixed(1)}분</text>`; }).join('')}<line x1="130" x2="130" y1="6" y2="${H - 6}" stroke="var(--axis)"/></svg>`;
+    $('mae-table').innerHTML = `<thead><tr><th>방법</th><th class="r">평균 오차 (분)</th><th class="r">중앙 오차 (분)</th></tr></thead><tbody>${bars.map(([n, a, md]) => `<tr><td>${n}</td><td class="r num">${a.toFixed(1)}</td><td class="r num">${md.toFixed(1)}</td></tr>`).join('')}</tbody>`;
+    $('sess-table').innerHTML = `<thead><tr><th>병상</th><th>세션</th><th>수액</th><th>대상</th><th>장소</th><th class="r">길이</th></tr></thead><tbody>${list().map(b => `<tr><td>${b.name}</td><td class="num">${b.meta.session_id || ''}</td><td>${drug(b.meta)}</td><td>${who(b.meta)}</td><td>${WHERE[b.meta.care_setting] || ''}</td><td class="r num">${fmtMin(b.n / 2)}</td></tr>`).join('')}</tbody>`;
+  }
+
+  /* ---------- CSV ---------- */
+  const readText = file => file.arrayBuffer().then(buf => { let s = new TextDecoder('utf-8').decode(buf); if (s.includes('\uFFFD')) { try { s = new TextDecoder('euc-kr').decode(buf); } catch (e) { /* 그대로 둔다 */ } } return s.replace(/^\uFEFF/, ''); });
+  const parseCSV = text => { const lines = text.split(/\r?\n/).filter(l => l.trim().length); return { head: (lines[0] || '').split(',').map(s => s.trim()), rows: lines.slice(1).map(l => l.split(',')) }; };
+  const num = v => { if (v == null) return null; const s = String(v).replace(/[\s,]/g, ''); if (s === '') return null; const x = Number(s); return isFinite(x) ? x : null; };
+
+  $('upload').addEventListener('change', async ev => {
+    const file = ev.target.files[0], msg = $('upload-msg'); ev.target.value = ''; if (!file) return;
+    msg.className = 'msg';
+    try {
+      const { head, rows } = parseCSV(await readText(file)), H = Object.fromEntries(head.map((h, i) => [h, i]));
+      const need = F.filter(f => !DERIVED.includes(f)).concat(['set_type', 'fluid_type']), miss = need.filter(c => !(c in H));
+      if (!rows.length) { msg.textContent = '파일에 데이터 행이 없습니다. 30초 요약 형식(2_full_30s)의 세션 파일을 골라 주세요.'; return; }
+      if (miss.length) { msg.textContent = `필요한 열이 없습니다: ${miss.slice(0, 5).join(', ')}${miss.length > 5 ? ` 외 ${miss.length - 5}개` : ''}. 30초 요약 형식(2_full_30s)의 파일인지 확인해 주세요.`; return; }
+      const sid = 'session_id' in H ? rows[0][H.session_id] : '', one = 'session_id' in H ? rows.filter(r => r[H.session_id] === sid) : rows;
+      const g = (r, c) => num(r[H[c]]), mode = 'species' in H || /^V/.test(sid) ? 'vet' : 'human', first = one[0], str = c => c in H ? first[H[c]] : undefined;
+      const x = one.map(r => F.map(f => f === 'is_dial' ? (r[H.set_type] === 'dial_regulator' ? 1 : 0) : f === 'flow_ratio_drop' ? (g(r, 'prescribed_ml_per_h') ? g(r, 'flow_drop_ml_per_h') / g(r, 'prescribed_ml_per_h') : null)
+        : f === 'est_remaining_pct' ? (g(r, 'target_volume_ml') && g(r, 'est_remaining_ml') != null ? 100 * g(r, 'est_remaining_ml') / g(r, 'target_volume_ml') : null) : g(r, f)));
+      const show = Object.fromEntries(SHOW.filter(c => c in H).map(c => [c, one.map(r => ['label', 'y_motion', 'y_event'].includes(c) ? r[H[c]] : g(r, c))]));
+      const meta = { session_id: sid, fluid_type: str('fluid_type'), set_type: str('set_type'), care_setting: str('care_setting'), pole_type: str('pole_type'), patient_group: str('patient_group'), species: str('species'), body_weight_kg: str('body_weight_kg'),
+        bag_volume_ml: g(first, 'bag_volume_ml'), target_volume_ml: g(first, 'target_volume_ml'), drop_factor: g(first, 'drop_factor_gtt_per_ml'), prescribed_ml_per_h: g(first, 'prescribed_ml_per_h') };
+      beds[mode] = beds[mode].filter(b => !b.uploaded); beds[mode].push(prepare({ meta, x, show }, mode, beds[mode].length, true));
+      st.mode = mode; st.sel = beds[mode].length - 1; st.t = Math.min(st.t, maxT()); syncMode();
+      msg.className = 'msg good'; msg.textContent = `${file.name}에서 ${one.length.toLocaleString('ko-KR')}행을 읽어 '불러온 세션'으로 추가했습니다. ${'label' in H ? '정답 열이 있어 판정과 비교합니다.' : '정답 열이 없어 판정만 보여 줍니다.'}`;
+    } catch (e) { msg.textContent = '파일을 읽지 못했습니다. CSV 파일인지 확인해 주세요.'; }
+  });
+
+  $('jb-file').addEventListener('change', async ev => {
+    const file = ev.target.files[0], msg = $('jb-msg'); ev.target.value = ''; if (!file) return;
+    msg.className = 'msg';
+    try {
+      const { head, rows } = parseCSV(await readText(file)), col = keys => head.findIndex(h => keys.some(k => h.replace(/\s/g, '').includes(k)));
+      const cn = col(['시군', '지역', '행정구역']), cp = col(['인구']), cr = col(['간호사']);
+      if (cn < 0 || cp < 0 || cr < 0) { msg.textContent = '첫 줄에 시군, 인구, 활동간호사수 항목이 있어야 합니다. 지금 파일의 첫 줄: ' + head.join(', '); return; }
+      const data = rows.map(r => ({ name: (r[cn] || '').trim(), pop: num(r[cp]), rn: num(r[cr]) })).filter(d => d.name && d.pop > 0 && d.rn != null).map(d => ({ ...d, per: d.rn / d.pop * 1000 })).sort((a, b) => a.per - b.per);
+      if (!data.length) { msg.textContent = '계산할 수 있는 행이 없습니다. 인구와 간호사 수가 숫자인지 확인해 주세요.'; return; }
+      const AVG = 5.84, mx = Math.max(AVG, ...data.map(d => d.per)) * 1.12, H = 34 * data.length + 44, bx = v => 120 + v / mx * (W - 200), below = data.filter(d => d.per < AVG).length;
+      msg.className = 'msg good'; msg.textContent = `${data.length}개 시군 가운데 ${below}곳이 전국 평균 ${AVG}명에 못 미칩니다.`;
+      $('jb-out').innerHTML = `<h3>인구 1,000명당 활동 간호사 (명)</h3><div class="legend"><span><i class="sq" style="background:var(--series-1)"></i>전국 평균 미달</span><span><i class="sq" style="background:var(--axis)"></i>전국 평균 이상</span><span><i class="dash" style="border-color:var(--muted)"></i>전국 평균 ${AVG}명</span></div>
+        <div class="chart" style="max-width:760px"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="전북 시군별 인구 1,000명당 활동 간호사">${data.map((d, k) => { const yy = 10 + k * 34, w = Math.max(6, bx(d.per) - 120); return `<text x="0" y="${yy + 16}" font-size="14" fill="var(--ink)">${d.name}</text><path d="M120 ${yy}h${w - 4}a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4h-${w - 4}z" fill="${d.per < AVG ? 'var(--series-1)' : 'var(--axis)'}"><title>${d.name} ${d.per.toFixed(2)}명 · 인구 ${d.pop.toLocaleString('ko-KR')}명 · 간호사 ${d.rn.toLocaleString('ko-KR')}명</title></path><text x="${bx(d.per) + 8}" y="${yy + 16}" font-size="13.5" font-weight="600" fill="var(--ink)">${d.per.toFixed(2)}</text>`; }).join('')}
+          <line x1="${bx(AVG)}" x2="${bx(AVG)}" y1="4" y2="${H - 26}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${bx(AVG)}" y="${H - 8}" text-anchor="middle" font-size="13" fill="var(--muted)">전국 평균 ${AVG}명</text><line x1="120" x2="120" y1="4" y2="${H - 26}" stroke="var(--axis)"/></svg></div>
+        <details><summary>표로 보기</summary><div class="scroll" style="margin-top:8px"><table><thead><tr><th>시군</th><th class="r">인구</th><th class="r">활동 간호사</th><th class="r">1,000명당</th><th>전국 평균 대비</th></tr></thead><tbody>${data.map(d => `<tr><td>${d.name}</td><td class="r num">${d.pop.toLocaleString('ko-KR')}</td><td class="r num">${d.rn.toLocaleString('ko-KR')}</td><td class="r num">${d.per.toFixed(2)}</td><td>${d.per < AVG ? '미달' : '이상'}</td></tr>`).join('')}</tbody></table></div></details>
+        <p class="note" id="jb-src"></p>`;
+      jbSrc(file.name);
+    } catch (e) { msg.textContent = '파일을 읽지 못했습니다. CSV 파일인지 확인해 주세요.'; }
+  });
+  let jbName = '';
+  function jbSrc(name) { if (name) jbName = name; const el = $('jb-src'); if (el) el.textContent = `불러온 파일: ${jbName}. 기준 시점과 출처: ${$('jb-asof').value.trim() || '입력하지 않았습니다'}. 전국 평균 5.84명은 대한간호협회 분석 기준입니다.`; }
+  $('jb-asof').addEventListener('input', () => jbSrc());
+
+  /* ---------- 조작 ---------- */
+  function syncMode() {
+    for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === st.mode);
+    $('speed').value = String(st.speed); delete $('detail').dataset.k; renderBoard(); renderModel();
+  }
+  function showTab(t) {
+    st.tab = ['board', 'model', 'jeonbuk', 'data'].includes(t) ? t : 'board';
+    for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === st.tab);
+    for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== `view-${st.tab}`;
+    if (st.tab === 'board') renderBoard();
+  }
+  document.querySelector('.tabs').addEventListener('click', ev => { const b = ev.target.closest('[data-tab]'); if (b) { showTab(b.dataset.tab); try { history.replaceState(null, '', `#${st.tab}`); } catch (e) { location.hash = st.tab; } save(); } });
+  addEventListener('hashchange', () => showTab(location.hash.slice(1)));
+  document.querySelector('.seg').addEventListener('click', ev => { const b = ev.target.closest('[data-mode]'); if (b) { st.mode = b.dataset.mode; st.sel = 0; st.t = Math.min(st.t, maxT()); syncMode(); save(); } });
+  $('cards').addEventListener('click', ev => { const c = ev.target.closest('.card'); if (c) { st.sel = +c.dataset.k; renderBoard(); save(); } });
+  $('play').addEventListener('click', () => { if (!st.playing && st.t >= maxT()) st.t = 0; st.playing = !st.playing; renderBoard(); save(); });
+  $('speed').addEventListener('change', ev => { st.speed = +ev.target.value; save(); });
+  $('seek').addEventListener('input', ev => { st.t = +ev.target.value; renderBoard(); save(); });
+  $('next-alarm').addEventListener('click', () => {
+    let best = Infinity; list().forEach(b => b.alarms.forEach(i => { if (b.t[i] > st.t + 30 && b.t[i] < best) { best = b.t[i]; } }));
+    if (best < Infinity) { st.t = best; const k = list().findIndex(b => b.alarms.some(i => b.t[i] === best)); if (k >= 0) st.sel = k; renderBoard(); save(); }
+    else { $('upload-msg').className = 'msg'; $('upload-msg').textContent = '이 뒤로는 알림이 없습니다. 경과 시간을 앞으로 옮기면 다시 볼 수 있습니다.'; }
+  });
+  setInterval(() => {
+    if (!st.playing || st.tab !== 'board' || document.hidden) return;
+    st.t = Math.min(maxT(), st.t + st.speed * .25);
+    if (st.t >= maxT()) st.playing = false;
+    renderBoard();
+  }, 250);
+
+  const save = () => window.claude?.hot?.snapshot?.(() => ({ mode: st.mode, t: st.t, speed: st.speed, sel: st.sel, tab: st.tab, playing: st.playing }));
+  function start(d) {
+    if (d && typeof d === 'object') for (const k of ['mode', 't', 'speed', 'sel', 'tab', 'playing']) if (k in d) st[k] = d[k];
+    if (!beds[st.mode]) st.mode = 'human';
+    st.t = Math.min(Math.max(0, +st.t || 0), maxT());
+    const h = location.hash.slice(1); if (h) st.tab = h;
+    syncMode(); showTab(st.tab); save();
+  }
+  window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+})();
+</script>
+</body>
+</html>

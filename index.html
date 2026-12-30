@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>INFU RETRO 해커톤 기획서</title>
+<meta name="claude:search" content="INFUTECH의 AI 수액 모니터링 모듈 INFU RETRO를 전북 데이터 기반 AI·AX 해커톤에 내는 웹 기획서. 문제 정의, 사용 데이터, 시뮬레이션 학습 데이터셋, 서비스 기능과 화면, 모델 성능, 시연 흐름, 한계를 차례로 읽고, 페이지 안에서 병동 현황판 데모를 바로 써 볼 수 있다. 흰 바탕과 옅은 파랑을 번갈아 쓴 병원 안내 페이지 형태이며 표와 막대 그래프로 수치를 보여 준다. 제안서, 사업 기획서, 프로젝트 소개 페이지.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable.min.css">
+<style>
+/* 배치: 위에 고정 머리글, 큰 제목과 데모 화면, 그 아래로 흰 구역과 옅은 파랑 구역을 번갈아 놓는다. 숫자는 표와 단순 막대로 보여 준다. INFUTECH 홈페이지의 색과 글꼴을 따른다. */
+:root{
+  color-scheme:light;
+  --navy:#2A4E8C; --navy-d:#1F3C6E; --navy-l:#E9F0F9;
+  --bg:#FFFFFF; --tint:#F3F7FB;
+  --ink:#1C2738; --ink-2:#3D4A5E; --muted:#5D6A7E;
+  --line:#DFE6EF; --line-2:#C5D0DF;
+  --series-1:#257de0; --series-2:#f47230; --bar-quiet:#c2c9d4;
+  --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --r:16px; --r-s:10px; --max:1160px; --gutter:32px; --header-h:68px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-padding-top:calc(var(--header-h) + 16px);-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.75;letter-spacing:-.012em;word-break:keep-all;overflow-wrap:break-word;-webkit-font-smoothing:antialiased}
+img{display:block;max-width:100%;height:auto}
+a{color:inherit}
+h1,h2,h3{font-weight:700;letter-spacing:-.03em;line-height:1.35;text-wrap:balance}
+ul,ol{list-style:none}
+:focus-visible{outline:3px solid #9DBDEB;outline-offset:2px;border-radius:4px}
+.num{font-variant-numeric:tabular-nums}
+.container{width:100%;max-width:calc(var(--max) + var(--gutter)*2);margin:0 auto;padding:0 var(--gutter)}
+
+.top{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.96);border-bottom:1px solid var(--line);height:var(--header-h)}
+.top .container{display:flex;align-items:center;gap:28px;height:100%}
+.brand{font-weight:700;color:var(--navy);font-size:19px;letter-spacing:.02em;text-decoration:none;white-space:nowrap}
+.nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
+.nav::-webkit-scrollbar{display:none}
+.nav a{padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--ink-2);font-size:15.5px;font-weight:600;white-space:nowrap}
+.nav a:hover{background:var(--navy-l);color:var(--navy-d)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 26px;border-radius:var(--r-s);font-size:17px;font-weight:600;background:var(--navy);color:#fff;border:1px solid var(--navy);text-decoration:none;white-space:nowrap}
+.btn:hover{background:var(--navy-d)}
+.btn.line{background:var(--bg);color:var(--navy)}
+.btn.line:hover{background:var(--navy-l)}
+.btn.sm{min-height:42px;padding:0 18px;font-size:15.5px}
+
+.hero{background:var(--tint);padding:64px 0 56px}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:48px;align-items:center}
+.hero .kicker{color:var(--navy);font-weight:600;font-size:16px}
+.hero h1{font-size:46px;line-height:1.28;margin:10px 0 18px}
+.hero p{font-size:19px;color:var(--ink-2);max-width:30em}
+.btns{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+.shot{border:1px solid var(--line-2);border-radius:var(--r);overflow:hidden;background:var(--bg)}
+.cap{font-size:14.5px;color:var(--muted);margin-top:10px}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:44px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r)}
+.nums li{padding:22px 26px;border-left:1px solid var(--line)}
+.nums li:first-child{border-left:0}
+.nums .n{font-size:34px;font-weight:700;line-height:1.25;color:var(--navy-d)}
+.nums .n small{font-size:17px;font-weight:600;margin-left:3px}
+.nums p{font-size:15px;color:var(--ink-2);line-height:1.55;margin-top:4px}
+
+.sec{padding:84px 0;background:var(--bg)}
+.sec.tint{background:var(--tint)}
+.sec-head{margin-bottom:36px;max-width:820px}
+.sec-head h2{font-size:36px;line-height:1.32}
+.sec-head p{font-size:19px;line-height:1.72;color:var(--ink-2);margin-top:14px}
+.h3{font-size:24px;margin:52px 0 16px}
+.h3:first-child{margin-top:0}
+.txt{color:var(--ink-2);max-width:46em}
+.txt + .txt{margin-top:14px}
+.note{font-size:15px;line-height:1.7;color:var(--muted);margin-top:14px;max-width:60em}
+.source{font-size:14.5px;line-height:1.7;color:var(--muted);margin-top:20px}
+
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--bg)}
+.tbl{border-collapse:collapse;width:100%;font-size:15.5px;line-height:1.65}
+.tbl th,.tbl td{padding:13px 18px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+.tbl tr:last-child td{border-bottom:0}
+.tbl thead th{background:var(--navy);color:#fff;font-weight:600;white-space:nowrap}
+.tbl tbody th{font-weight:600;color:var(--ink);background:var(--tint);white-space:nowrap}
+.tbl td.r,.tbl th.r{text-align:right}
+.tbl .me{background:var(--navy-l)}
+
+.box{background:var(--navy);color:#fff;border-radius:var(--r);padding:28px 32px;font-size:21px;line-height:1.65;font-weight:600}
+.box small{display:block;font-size:15px;font-weight:400;opacity:.86;margin-bottom:8px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.cards.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:24px 26px}
+.sec.tint .card{border-color:var(--line)}
+.card .tag{display:inline-block;padding:2px 12px;border-radius:999px;background:var(--navy-l);color:var(--navy-d);font-size:14.5px;font-weight:700}
+.card h3{font-size:20px;margin:12px 0 8px}
+.card p{font-size:15.5px;color:var(--ink-2);line-height:1.7}
+.card dl{margin-top:12px;font-size:15px;line-height:1.65}
+.card dt{color:var(--muted);margin-top:8px}
+.card dd{color:var(--ink)}
+.big{font-size:40px;font-weight:700;line-height:1.2;color:var(--navy-d)}
+.big small{font-size:19px;font-weight:600;margin-left:4px}
+
+.ck li{position:relative;padding-left:30px;margin-top:10px;color:var(--ink-2)}
+.ck li::before{content:"";position:absolute;left:4px;top:.62em;width:12px;height:7px;border-left:2.5px solid var(--navy);border-bottom:2.5px solid var(--navy);transform:rotate(-45deg)}
+.todo li{position:relative;padding-left:34px;margin-top:12px;color:var(--ink-2)}
+.todo li::before{content:"";position:absolute;left:2px;top:.36em;width:18px;height:18px;border:2px solid var(--line-2);border-radius:5px;background:var(--bg)}
+.ol{counter-reset:n}
+.ol li{counter-increment:n;position:relative;padding-left:44px;margin-top:14px;color:var(--ink-2)}
+.ol li::before{content:counter(n);position:absolute;left:0;top:.1em;width:30px;height:30px;border-radius:50%;background:var(--navy-l);color:var(--navy-d);font-weight:700;font-size:15.5px;display:flex;align-items:center;justify-content:center}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+.flow li{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:18px 18px 20px}
+.flow li b{display:block;font-size:17px}
+.flow li span{display:block;font-size:14.5px;color:var(--ink-2);line-height:1.6;margin-top:4px}
+.flow li + li::before{content:"";position:absolute;left:-11px;top:50%;width:7px;height:7px;border-top:2px solid var(--line-2);border-right:2px solid var(--line-2);transform:translateY(-50%) rotate(45deg)}
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px;align-items:start}
+
+.chart{background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:24px 26px}
+.chart h3{font-size:18px;line-height:1.5}
+.chart .sub{font-size:14.5px;color:var(--muted);margin-top:2px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14.5px;color:var(--ink-2);margin-top:12px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.bars{margin-top:14px}
+.bars li{display:grid;grid-template-columns:var(--lbw,128px) minmax(0,1fr);gap:12px;align-items:center;margin-top:12px;font-size:15px}
+.bars .lb{color:var(--ink-2);line-height:1.4}
+.bars .tr{display:flex;flex-direction:column;gap:2px}
+.bars .row{display:flex;align-items:center;gap:8px}
+.bars .row i{display:block;height:18px;min-width:2px;border-radius:0 4px 4px 0;background:var(--bar-quiet)}
+.bars .row i.on{background:var(--series-1)}
+.bars .row i.s2{background:var(--series-2)}
+.bars .row b{font-size:14.5px;font-weight:600;white-space:nowrap}
+.share{display:flex;align-items:center;gap:8px;min-width:150px}
+.share i{display:block;height:12px;min-width:2px;border-radius:0 3px 3px 0;background:var(--series-1)}
+.share span{font-size:14px;color:var(--muted)}
+
+.frame{border:1px solid var(--line-2);border-radius:var(--r);overflow:hidden;background:var(--bg)}
+.frame iframe{display:block;width:100%;height:820px;border:0}
+footer{background:var(--navy-d);color:rgba(255,255,255,.86);padding:44px 0;font-size:15px;line-height:1.75}
+footer b{color:#fff}
+footer p + p{margin-top:8px}
+
+@media (max-width:980px){
+  .hero-grid,.split{grid-template-columns:1fr}
+  .hero h1{font-size:36px}
+  .nums{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .nums li:nth-child(3){border-left:0}
+  .nums li:nth-child(n+3){border-top:1px solid var(--line)}
+  .cards,.cards.c2{grid-template-columns:1fr}
+  .flow{grid-template-columns:1fr}
+  .flow li + li::before{left:50%;top:-11px;transform:translateX(-50%) rotate(135deg)}
+  .sec{padding:60px 0}
+  .sec-head h2{font-size:29px}
+}
+@media (max-width:560px){
+  :root{--gutter:18px}
+  .top .btn{display:none}
+  .hero h1{font-size:30px}
+  .nums .n{font-size:27px}
+  .box{font-size:18px;padding:22px}
+  .frame iframe{height:680px}
+}
+@media print{
+  .top,.frame,.btns{display:none}
+  .sec,.hero{padding:28px 0}
+  .tbl-wrap,.chart,.card{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="container">
+    <a class="brand" href="#">INFUTECH</a>
+    <nav class="nav" aria-label="기획서 목차">
+      <a href="#summary">요약</a><a href="#problem">문제</a><a href="#data">데이터</a><a href="#dataset">학습 데이터셋</a><a href="#service">서비스</a><a href="#demo">데모</a><a href="#model">모델 성능</a><a href="#plan">구현과 시연</a><a href="#effect">효과와 한계</a>
+    </nav>
+    <a class="btn sm" href="demo/index.html">데모 열기</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="container hero-grid">
+      <div>
+        <p class="kicker">전북 데이터 기반 AI·AX 해커톤 기획서</p>
+        <h1>폴대는 그대로,<br>수액은 놓치지 않게</h1>
+        <p>INFU RETRO는 쓰던 링거폴대에 끼워 수액백 무게를 재고, AI가 남은 양과 끝나는 시각, 이상 유형을 간호 스테이션에 알리는 모듈입니다. 이번 해커톤에서는 무게와 흔들림을 함께 담은 AI 학습 데이터셋과, 그 데이터로 작동하는 병동 현황판을 만들었습니다.</p>
+        <div class="btns"><a class="btn" href="#demo">데모 써 보기</a><a class="btn line" href="#dataset">학습 데이터셋 보기</a></div>
+      </div>
+      <figure>
+        <div class="shot"><img src="assets/demo-board.jpg" width="2720" height="1720" alt="병상 카드 여섯 개와 알림 기록, 고른 병상의 무게 그래프가 보이는 병동 현황판 화면" fetchpriority="high"></div>
+        <figcaption class="cap">병동 현황판 데모 화면. 가상 데이터를 재생하고 있습니다.</figcaption>
+      </figure>
+    </div>
+    <div class="container">
+      <ul class="nums">
+        <li><div class="n num">20,000<small>세션</small></div><p>사람 병원 조건의 가상 학습 데이터</p></li>
+        <li><div class="n num">89,422<small>시간</small></div><p>가상 데이터의 기록 시간</p></li>
+        <li><div class="n num">9<small>종</small></div><p>상태 라벨. 정상, 흔들림, 막힘, 과속 등</p></li>
+        <li><div class="n num">93.7<small>%</small></div><p>데모 모델의 상태 판별 정확도. 가상 데이터 기준</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="sec" id="summary">
+    <div class="container">
+      <div class="sec-head"><h2>한눈에 보기</h2><p>순회와 순회 사이에 생긴 수액 이상을, 흔들림에 속지 않고 바로 알리는 것이 목표입니다.</p></div>
+      <div class="tbl-wrap"><table class="tbl">
+        <tbody>
+          <tr><th>팀</th><td>INFUTECH</td></tr>
+          <tr><th>지역 문제</th><td>전북 14개 시군 중 12곳이 인구 1,000명당 활동 간호사 전국 평균(5.84명)에 못 미칩니다. 순회 간격 10~30분 사이에 생긴 수액 이상은 다음 순회까지 알기 어렵습니다.</td></tr>
+          <tr><th>사용자</th><td>지역 병원의 병동 간호사</td></tr>
+          <tr><th>데이터</th><td>공공데이터(전북 시군별 간호사와 인구), 실측 데이터(원광대학교 간호학과 협력 모의 임상), 가상 데이터(시뮬레이션 학습 데이터셋)</td></tr>
+          <tr><th>핵심 기능</th><td>상태 판별, 남은 시간 예측, 흔들림과 이상의 구분, 병동 현황판과 알림</td></tr>
+          <tr><th>시연</th><td>브라우저에서 실행되는 병동 현황판. 학습에 쓰지 않은 세션을 재생하며 AI가 판정합니다.</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">가상 데이터는 물리 모델로 만든 시뮬레이션이며 실제 환자 측정값이 아닙니다. 실측 데이터와 구분해 적었고, 이 기획서의 모델 성능 수치는 모두 가상 데이터 기준입니다.</p>
+    </div>
+  </section>
+
+  <section class="sec tint" id="problem">
+    <div class="container">
+      <div class="sec-head"><h2>순회와 순회 사이에는 수액을 지켜볼 사람이 없습니다</h2><p>줄이 꺾이거나 너무 빨리 들어가도 다음 순회까지는 알기 어렵습니다.</p></div>
+      <div class="box"><small>문제 정의</small>지역 병원의 병동 간호사가, 한 근무조 3~4명이 병원 전체 환자를 보는 상황에서, 순회 사이에 생긴 수액 막힘과 과속, 잔량 부족을 다음 순회까지 모르는 문제를 겪고 있습니다.</div>
+      <div class="cards" style="margin-top:24px">
+        <div class="card"><div class="big num">10~30<small>분</small></div><h3>병실 순회 간격</h3><p>확인하고 간 직후, 특히 밤에는 이상을 알기 어렵습니다.</p></div>
+        <div class="card"><div class="big num">14곳 중 12<small>곳</small></div><h3>간호사가 부족한 전북 시군</h3><p>인구 1,000명당 활동 간호사가 전국 평균 5.84명에 못 미칩니다.</p></div>
+        <div class="card"><div class="big num">3~4<small>명</small></div><h3>작은 병원의 한 근무조</h3><p>100병상 미만 병원의 간호사는 평균 11.3명입니다. 3교대로 나눈 값입니다.</p></div>
+      </div>
+      <p class="source">출처: 순회 간격은 원광대학교병원 등 현장 간호사 인터뷰. 전북 시군과 병원 규모별 간호사는 전라일보 2026.5.6, 5.13(건강보험심사평가원 보건의료빅데이터개방시스템, 대한간호협회 분석), 간호사신문 2026.8.21. 근무조 인원은 11.3명을 3교대로 나눈 단순 계산입니다.</p>
+      <h3 class="h3">무게로 감시할 때 가장 큰 걸림돌은 흔들림입니다</h3>
+      <p class="txt">환자가 폴대를 밀고 걷거나 수액백이 흔들리면 무게가 크게 출렁입니다. 진짜 이상과 구분하지 못하면 필요 없는 알림이 울립니다. 이번 해커톤 데이터셋은 이 구분을 학습시키는 데 초점을 두었습니다.</p>
+      <p class="txt">인퓨전 펌프는 대당 약 100만 원 이상이고 수액 한 줄마다 한 대가 필요해, 모든 병상에 두기 어렵습니다.</p>
+    </div>
+  </section>
+
+  <section class="sec" id="data">
+    <div class="container">
+      <div class="sec-head"><h2>세 종류의 데이터를 구분해 씁니다</h2><p>공공데이터로 지역 문제를 확인하고, 실측 데이터와 가상 데이터로 AI를 학습합니다. 원본과 가상을 섞어 적지 않습니다.</p></div>
+      <div class="cards">
+        <div class="card"><span class="tag">공공</span><h3>전북 시군별 간호사와 인구</h3><p>인구 1,000명당 활동 간호사를 계산해 도입 우선 지역을 정합니다.</p>
+          <dl><dt>제공처</dt><dd>건강보험심사평가원 보건의료빅데이터개방시스템, 국가통계포털 KOSIS, 공공데이터포털</dd><dt>기준 시점</dt><dd>내려받은 파일 기준으로 적습니다</dd></dl></div>
+        <div class="card"><span class="tag">실측</span><h3>모의 임상 데이터</h3><p>기기 알고리즘을 학습하고 검증한 자료입니다. 모의 마네킹 학습 2,000시간, 약물 30종, 검증 250회입니다.</p>
+          <dl><dt>협력</dt><dd>원광대학교 간호학과</dd><dt>한계</dt><dd>시제품 실험실 결과이며 임상 성능이 아닙니다</dd></dl></div>
+        <div class="card"><span class="tag">가상</span><h3>시뮬레이션 학습 데이터셋</h3><p>흔들림과 이상의 구분, 상태 판별, 남은 시간 예측을 학습하고 데모에서 재생합니다.</p>
+          <dl><dt>규모</dt><dd>사람 병원 20,000세션, 동물병원 250세션</dd><dt>기준 시점</dt><dd>2026-12-30 생성</dd></dl></div>
+      </div>
+      <p class="note">문제 근거로 쓴 전북 14개 시군 중 12곳이라는 수치는 언론 보도를 인용한 것입니다. 제출 전에 원자료를 내려받아 데모의 전북 현황 탭에서 직접 계산해 확인합니다.</p>
+      <h3 class="h3">데이터 품질 확인</h3>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>확인 항목</th><th>공공데이터</th><th>가상 데이터셋</th></tr></thead>
+        <tbody>
+          <tr><th>적합성</th><td>시군, 인구, 활동 간호사 수 항목이 있는지 확인합니다</td><td>무게, 흔들림, 방울 수, 상태 라벨, 실제 잔량이 있습니다</td></tr>
+          <tr><th>기준 시점</th><td>파일의 기준 연월을 화면과 문서에 함께 적습니다</td><td>2026-12-30 생성. 생성기로 똑같이 다시 만들 수 있습니다</td></tr>
+          <tr><th>범위와 분량</th><td>전북 14개 시군</td><td>사람 병원 30초 요약 10,730,645행, 동물병원 239,797행</td></tr>
+          <tr><th>품질</th><td>누락된 시군, 글자 깨짐, 단위를 확인합니다</td><td>분할 사이 세션 중복 없음, 세션별 행 수 일치, 잔량 단조 감소를 확인했습니다</td></tr>
+          <tr><th>이용 조건</th><td>이용허락범위와 출처 표기를 확인합니다</td><td>자체 생성이며 개인정보가 없습니다. 실측이 아님을 표기합니다</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <section class="sec tint" id="dataset">
+    <div class="container">
+      <div class="sec-head"><h2>무게와 흔들림을 함께 담은 학습 데이터셋</h2><p>수액백 무게가 줄어드는 과정과, 흔들림이 그 무게 신호에 만드는 오차를 한 데이터셋에 담았습니다. 물리 모델로 만든 가상 데이터입니다.</p></div>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>구분</th><th>사람 병원</th><th>동물병원</th></tr></thead>
+        <tbody>
+          <tr><th>세션 수</th><td class="num">20,000</td><td class="num">250</td></tr>
+          <tr><th>기록 시간</th><td class="num">89,422시간</td><td class="num">1,998시간</td></tr>
+          <tr><th>10초 기본 형식</th><td class="num">32,191,935행</td><td class="num">719,391행</td></tr>
+          <tr><th>30초 요약</th><td class="num">10,730,645행, 77개 컬럼</td><td class="num">239,797행, 79개 컬럼</td></tr>
+          <tr><th>10 Hz 원파형</th><td class="num">24,000,000행 (60초 클립 40,000개)</td><td class="num">300,000행 (클립 500개)</td></tr>
+          <tr><th>분할</th><td>train 14,000 / val 2,000 / test 4,000세션</td><td>train 175 / val 25 / test 50세션</td></tr>
+          <tr><th>수액 종류</th><td>19종, 50~1,500 mL</td><td>13종, 50~1,000 mL</td></tr>
+          <tr><th>대상과 장소</th><td>성인, 고령, 소아. 병동, 응급실, 주사실, 중환자실, 회복실</td><td>개 156, 고양이 94. 입원장, 수술실, 처치실</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">동물병원 데이터는 전남대학교 동물병원 임상 실증(예정)에 앞서 알고리즘을 점검하려고 따로 만들었습니다. 수액 속도는 2024 AAHA 수액요법 지침의 범위를 따랐습니다.</p>
+
+      <h3 class="h3">상태 라벨 9종</h3>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>상태</th><th>판정 규칙</th><th>제품 알림과의 대응</th><th class="r">30초 행 수</th><th>비율</th></tr></thead>
+        <tbody>
+          <tr><th>정상</th><td>아래 어느 것도 아님</td><td>알림 없음</td><td class="r num">7,590,767</td><td><div class="share"><i style="width:70.7%"></i><span class="num">70.7%</span></div></td></tr>
+          <tr><th>흔들림</th><td>30초 안의 최대 흔들림 5° 이상</td><td>알림 없음. 이상과 구분하는 대상</td><td class="r num">913,762</td><td><div class="share"><i style="width:8.5%"></i><span class="num">8.5%</span></div></td></tr>
+          <tr><th>저속</th><td>실제 유속이 처방의 60% 미만</td><td>유속 느림</td><td class="r num">764,882</td><td><div class="share"><i style="width:7.1%"></i><span class="num">7.1%</span></div></td></tr>
+          <tr><th>막힘</th><td>실제 유속이 처방의 10% 미만</td><td>투여 중단(폐색)</td><td class="r num">193,778</td><td><div class="share"><i style="width:1.8%"></i><span class="num">1.8%</span></div></td></tr>
+          <tr><th>과속</th><td>실제 유속이 처방의 140% 초과</td><td>급속 감소(급속 주입)</td><td class="r num">114,314</td><td><div class="share"><i style="width:1.1%"></i><span class="num">1.1%</span></div></td></tr>
+          <tr><th>잔량부족</th><td>목표까지 남은 양 10% 미만</td><td>잔량 부족</td><td class="r num">822,397</td><td><div class="share"><i style="width:7.7%"></i><span class="num">7.7%</span></div></td></tr>
+          <tr><th>라인당김</th><td>줄이나 백을 당기는 힘 10 g 초과</td><td>역류와 외력</td><td class="r num">105,237</td><td><div class="share"><i style="width:1.0%"></i><span class="num">1.0%</span></div></td></tr>
+          <tr><th>센서오류</th><td>무게 센서 값 누락</td><td>기기 오프라인</td><td class="r num">30,802</td><td><div class="share"><i style="width:0.3%"></i><span class="num">0.3%</span></div></td></tr>
+          <tr><th>투여완료</th><td>목표량을 다 넣은 뒤</td><td>종료</td><td class="r num">194,706</td><td><div class="share"><i style="width:1.8%"></i><span class="num">1.8%</span></div></td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">사람 병원 30초 요약 기준입니다. 모든 파일은 상태별로 나눠 제공합니다.</p>
+
+      <div class="split" style="margin-top:52px">
+        <div>
+          <h3 class="h3">파일 구성</h3>
+          <div class="tbl-wrap"><table class="tbl">
+            <thead><tr><th>파일</th><th>주요 항목</th></tr></thead>
+            <tbody>
+              <tr><th>10초 기본 형식</th><td>타임스탬프, 측정 무게, 무게 변화량, 누적 감소량, 상태 라벨</td></tr>
+              <tr><th>30초 요약</th><td>무게 통계와 기울기, 가속도와 자이로, 방울 수, 유속 추정, 점도, gtt 기반 남은 시간, 실제 잔량, 실제 남은 시간</td></tr>
+              <tr><th>10 Hz 원파형</th><td>무게, 3축 가속도, 자이로, 방울 검출, 실제 무게, 흔들림 각도</td></tr>
+              <tr><th>세션 정보</th><td>수액, 세트, 처방 속도, 장소, 센서 특성</td></tr>
+            </tbody>
+          </table></div>
+          <h3 class="h3">시뮬레이션에 넣은 것</h3>
+          <ul class="ck">
+            <li>흔들림: 수액백을 진자로 봅니다. 무게 오차는 무게와 진폭 제곱에 비례하고, 평균을 내면 사라집니다.</li>
+            <li>유속: 수액 높이와 정맥압, 튜브 변형, 온도에 따른 점도 변화, 자세 변화, 의료진 순회와 재조정.</li>
+            <li>점도: 다이얼식 조절기에서는 점도가 높을수록 실제 유속이 처방보다 낮습니다.</li>
+            <li>유량 사건: 막힘, 꺾임, 조절기 풀림, 침윤, 자세성 막힘, 약물 혼합 주입.</li>
+            <li>센서: 잡음과 드리프트, 신호 튐, 값 누락, 방울 누락.</li>
+          </ul>
+        </div>
+        <div class="chart" style="--lbw:96px">
+          <h3>흔들림이 커지면 순간 측정 오차는 12배가 되지만 30초 평균 오차는 거의 그대로입니다</h3>
+          <p class="sub">무게 오차의 중앙값(g). 사람 병원 전체, 흔들림 각도별</p>
+          <div class="legend"><span><i style="background:var(--series-1)"></i>순간 측정 오차</span><span><i style="background:var(--series-2)"></i>30초 평균 오차</span></div>
+          <ul class="bars">
+            <li><span class="lb">1° 미만</span><div class="tr"><div class="row"><i class="on" style="width:6.6%" title="순간 측정 오차 1.29 g"></i><b class="num">1.29</b></div><div class="row"><i class="s2" style="width:6.5%" title="30초 평균 오차 1.26 g"></i><b class="num">1.26</b></div></div></li>
+            <li><span class="lb">1~5°</span><div class="tr"><div class="row"><i class="on" style="width:7.2%" title="순간 측정 오차 1.40 g"></i><b class="num">1.40</b></div><div class="row"><i class="s2" style="width:6.5%" title="30초 평균 오차 1.27 g"></i><b class="num">1.27</b></div></div></li>
+            <li><span class="lb">5~15°</span><div class="tr"><div class="row"><i class="on" style="width:17.0%" title="순간 측정 오차 3.32 g"></i><b class="num">3.32</b></div><div class="row"><i class="s2" style="width:6.9%" title="30초 평균 오차 1.34 g"></i><b class="num">1.34</b></div></div></li>
+            <li><span class="lb">15° 이상</span><div class="tr"><div class="row"><i class="on" style="width:80%" title="순간 측정 오차 15.6 g"></i><b class="num">15.6</b></div><div class="row"><i class="s2" style="width:7.5%" title="30초 평균 오차 1.46 g"></i><b class="num">1.46</b></div></div></li>
+          </ul>
+          <p class="note">무게 신호와 자이로 신호를 짝지어 담았으므로, 무게 신호만으로 흔들림을 추정하는 연구 방향(하중센서 단독 가상 자이로)의 학습 자료로 쓸 수 있습니다. 무게 특징만으로 흔들림 수준을 맞히는 기준 모델의 macro-F1은 0.891이었습니다.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="service">
+    <div class="container">
+      <div class="sec-head"><h2>무게 신호가 간호사의 화면에 닿기까지</h2><p>입력, 처리, 출력이 정해진 여섯 기능이 데모에서 작동합니다.</p></div>
+      <ol class="flow">
+        <li><b>무게와 흔들림 측정</b><span>무게 센서가 수액백 무게를 읽고, 학습 장비의 자이로가 흔들림을 함께 기록합니다</span></li>
+        <li><b>30초 요약</b><span>무게 통계, 유속 추정, 방울 수 등 47개 값으로 줄입니다</span></li>
+        <li><b>AI 판정</b><span>상태 9종과 끝날 때까지 남은 시간을 냅니다</span></li>
+        <li><b>알림 규칙</b><span>같은 이상이 1분 이어질 때만 알리고, 흔들림은 넘깁니다</span></li>
+        <li><b>병동 현황판</b><span>이상이 생긴 병상을 맨 앞에 올리고 확인할 것을 보여 줍니다</span></li>
+      </ol>
+
+      <h3 class="h3">핵심 기능</h3>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>기능</th><th>입력</th><th>처리</th><th>출력</th></tr></thead>
+        <tbody>
+          <tr><th>병상 상태 판별</th><td>30초 요약 값 47개</td><td>랜덤포레스트 분류, 트리 24개</td><td>9개 상태 중 하나와 확인할 것</td></tr>
+          <tr><th>남은 시간 예측</th><td>같은 값</td><td>랜덤포레스트 회귀, 트리 24개</td><td>끝날 때까지 남은 시간. 방울 수 공식, 실제 값과 나란히 표시</td></tr>
+          <tr><th>알림</th><td>병상별 판정</td><td>같은 이상이 1분 이어지면 기록. 흔들림은 알리지 않음</td><td>알림 기록, 정답과의 일치 여부</td></tr>
+          <tr><th>현황판 정렬</th><td>병상별 판정과 남은 시간</td><td>응급, 주의, 신호 끊김, 정상, 완료 순</td><td>병상 카드와 요약 숫자</td></tr>
+          <tr><th>세션 파일 불러오기</th><td>30초 요약 형식의 CSV</td><td>필요한 열을 확인한 뒤 같은 모델로 판정</td><td>불러온 세션 카드. 형식이 다르면 빠진 열을 안내</td></tr>
+          <tr><th>전북 현황</th><td>시군, 인구, 활동 간호사 수 CSV</td><td>인구 1,000명당 간호사를 계산해 전국 평균 5.84명과 비교</td><td>시군별 막대와 미달 시군 수</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">데모의 모델은 가상 데이터로 학습해 브라우저에서 실행합니다. INFU RETRO 기기 안에서 정상, 급속, 폐색을 판별하는 CNN과는 다른 모델입니다.</p>
+
+      <div class="split" style="margin-top:52px">
+        <div>
+          <h3 class="h3">서비스 요구사항</h3>
+          <div class="tbl-wrap"><table class="tbl">
+            <tbody>
+              <tr><th>문제</th><td>순회 사이에 생긴 수액 이상을 다음 순회까지 모릅니다</td></tr>
+              <tr><th>대상</th><td>지역 병원의 병동 간호사. 간호 스테이션 화면에서 씁니다</td></tr>
+              <tr><th>데이터</th><td>가상 학습 데이터셋의 30초 요약 파일, 전북 시군별 인구와 활동 간호사 수 파일</td></tr>
+              <tr><th>핵심 기능</th><td>병상별 상태와 남은 시간을 한 화면에서 보고, 이상이 생긴 병상과 확인할 것을 바로 압니다</td></tr>
+              <tr><th>화면</th><td>입력은 대상, 재생 속도, 경과 시간, 병상 선택, 파일. 결과는 병상 카드, 알림 기록, 그래프, 판정 근거</td></tr>
+              <tr><th>기대효과</th><td>병실에 가지 않아도 남은 양과 끝나는 시각을 알고, 흔들림 때문에 생기는 불필요한 알림을 줄입니다</td></tr>
+              <tr><th>검증</th><td>학습에 쓰지 않은 세션에서 정확도와 오차를 잽니다. 형식이 다른 파일과 알림이 없는 구간도 넣어 봅니다</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+        <div>
+          <h3 class="h3">화면 구성</h3>
+          <div class="tbl-wrap"><table class="tbl">
+            <tbody>
+              <tr><th>첫 화면</th><td>병동 현황판. 가상 데이터 재생 표시, 가상 시각, 감시 중 병상 수와 응급, 주의 건수</td></tr>
+              <tr><th>사용자 입력</th><td>대상, 재생과 일시정지, 재생 속도, 경과 시간 이동, 다음 이상으로 이동, 병상 선택, 세션 파일 불러오기</td></tr>
+              <tr><th>결과 화면</th><td>병상 카드와 알림 기록. 이상이 생긴 병상이 맨 앞에 옵니다</td></tr>
+              <tr><th>상세 정보</th><td>판정 근거 6개, 무게 그래프, 남은 시간 그래프, 상태 변화 띠, 데이터 기준</td></tr>
+              <tr><th>예외 상황</th><td>형식이 다른 파일, 빈 파일, 알림이 없는 구간, 센서 값 누락을 각각 문장으로 안내합니다</td></tr>
+            </tbody>
+          </table></div>
+          <h3 class="h3">MVP 범위</h3>
+          <div class="tbl-wrap"><table class="tbl">
+            <thead><tr><th>필수 기능 (구현 완료)</th><th>추가 기능 (다음 단계)</th></tr></thead>
+            <tbody>
+              <tr><td>가상 데이터 불러오기와 재생</td><td>실측 데이터 연결</td></tr>
+              <tr><td>상태 판별과 남은 시간 예측</td><td>기기와의 실시간 연동</td></tr>
+              <tr><td>사용자 입력에 따른 결과 표시</td><td>환자·보호자 앱 화면</td></tr>
+              <tr><td>정상 입력과 예외 입력 검증</td><td>공공데이터 자동 갱신</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec tint" id="demo">
+    <div class="container">
+      <div class="sec-head"><h2>병동 현황판 데모</h2><p>아래에서 바로 써 볼 수 있습니다. 다음 이상으로 이동을 누르면 이상이 생긴 병상이 맨 앞으로 옵니다.</p></div>
+      <div class="frame"><iframe src="demo/index.html" title="INFU RETRO 병동 현황판 데모" loading="lazy"></iframe></div>
+      <div class="btns"><a class="btn line" href="demo/index.html">데모만 따로 열기</a></div>
+      <p class="note">학습에 쓰지 않은 가상 세션을 재생합니다. 환자 이름과 실제 병원 기록은 들어 있지 않습니다.</p>
+    </div>
+  </section>
+
+  <section class="sec" id="model">
+    <div class="container">
+      <div class="sec-head"><h2>학습에 쓰지 않은 세션으로 확인한 성능</h2><p>상태 판별 정확도는 93.7%였고, 남은 시간 예측의 평균 오차는 방울 수 공식보다 작았습니다. 모두 가상 데이터 기준입니다.</p></div>
+      <div class="cards c2">
+        <div class="chart" style="--lbw:118px">
+          <h3>남은 시간 예측의 평균 오차는 AI가 가장 작습니다</h3>
+          <p class="sub">평균 오차(분). 사람 병원 시험 640세션</p>
+          <ul class="bars">
+            <li><span class="lb">AI 예측</span><div class="tr"><div class="row"><i class="on" style="width:23.5%" title="AI 예측 24.7분"></i><b class="num">24.7분</b></div></div></li>
+            <li><span class="lb">처방 속도 기준</span><div class="tr"><div class="row"><i style="width:35.9%" title="처방 속도 기준 37.7분"></i><b class="num">37.7분</b></div></div></li>
+            <li><span class="lb">방울 수 공식</span><div class="tr"><div class="row"><i style="width:80%" title="방울 수 공식 84.0분"></i><b class="num">84.0분</b></div></div></li>
+          </ul>
+          <p class="note">중앙 오차는 AI 예측 11.1분, 방울 수 공식 14.8분입니다. 방울 수 공식은 유속이 멈추는 구간에서 크게 틀려 평균이 커집니다.</p>
+        </div>
+        <div class="chart" style="--lbw:84px">
+          <h3>과속과 라인당김 판별은 아직 약합니다</h3>
+          <p class="sub">상태별 F1. 사람 병원 시험 640세션</p>
+          <ul class="bars">
+            <li><span class="lb">정상</span><div class="tr"><div class="row"><i style="width:76.8%" title="정상 0.96"></i><b class="num">0.96</b></div></div></li>
+            <li><span class="lb">흔들림</span><div class="tr"><div class="row"><i style="width:75.2%" title="흔들림 0.94"></i><b class="num">0.94</b></div></div></li>
+            <li><span class="lb">저속</span><div class="tr"><div class="row"><i style="width:67.2%" title="저속 0.84"></i><b class="num">0.84</b></div></div></li>
+            <li><span class="lb">막힘</span><div class="tr"><div class="row"><i style="width:76%" title="막힘 0.95"></i><b class="num">0.95</b></div></div></li>
+            <li><span class="lb">과속</span><div class="tr"><div class="row"><i class="on" style="width:55.2%" title="과속 0.69"></i><b class="num">0.69</b></div></div></li>
+            <li><span class="lb">잔량부족</span><div class="tr"><div class="row"><i style="width:73.6%" title="잔량부족 0.92"></i><b class="num">0.92</b></div></div></li>
+            <li><span class="lb">라인당김</span><div class="tr"><div class="row"><i class="on" style="width:48.8%" title="라인당김 0.61"></i><b class="num">0.61</b></div></div></li>
+            <li><span class="lb">센서오류</span><div class="tr"><div class="row"><i style="width:80%" title="센서오류 1.00"></i><b class="num">1.00</b></div></div></li>
+            <li><span class="lb">투여완료</span><div class="tr"><div class="row"><i style="width:77.6%" title="투여완료 0.97"></i><b class="num">0.97</b></div></div></li>
+          </ul>
+        </div>
+      </div>
+      <h3 class="h3">사람 병원과 동물병원</h3>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>지표</th><th class="r">사람 병원</th><th class="r">동물병원</th></tr></thead>
+        <tbody>
+          <tr><th>학습</th><td class="r num">2,240세션, 1,184,529행</td><td class="r num">175세션, 167,143행</td></tr>
+          <tr><th>시험</th><td class="r num">640세션, 322,709행</td><td class="r num">50세션, 46,689행</td></tr>
+          <tr><th>상태 판별 정확도</th><td class="r num">93.7%</td><td class="r num">89.2%</td></tr>
+          <tr><th>상태별 F1 평균</th><td class="r num">0.876</td><td class="r num">0.825</td></tr>
+          <tr><th>남은 시간 평균 오차: AI 예측</th><td class="r num">24.7분</td><td class="r num">54.4분</td></tr>
+          <tr><th>남은 시간 평균 오차: 처방 속도 기준</th><td class="r num">37.7분</td><td class="r num">75.6분</td></tr>
+          <tr><th>남은 시간 평균 오차: 방울 수 공식</th><td class="r num">84.0분</td><td class="r num">143.9분</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">데모 모델은 랜덤포레스트이며, 사람 병원 모델은 20,000세션 중 3,200세션만 써서 학습과 시험을 했습니다. 데이터셋 자체를 검증하려고 더 큰 부스팅 모델로도 확인했고, 상태 판별 macro-F1은 사람 병원 0.961, 동물병원 0.885였습니다. 기기 안 CNN의 시제품 실험실 결과와는 데이터와 모델이 달라 직접 비교하지 않습니다.</p>
+    </div>
+  </section>
+
+  <section class="sec tint" id="plan">
+    <div class="container">
+      <div class="sec-head"><h2>구현 단계와 시연 흐름</h2><p>여섯 단계 중 다섯 단계를 마쳤습니다. 남은 것은 공공데이터 파일 확보와 시연 연습입니다.</p></div>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>단계</th><th>한 일</th><th>상태</th></tr></thead>
+        <tbody>
+          <tr><th>1. 데이터 확인</th><td>공개된 수액 무게 실측 데이터가 없음을 확인했습니다. 가상 데이터를 생성하고 행 수, 분할, 잔량 변화를 검증했습니다</td><td>완료</td></tr>
+          <tr><th>2. 개발 계획</th><td>요구사항 일곱 가지와 MVP 범위를 정했습니다</td><td>완료</td></tr>
+          <tr><th>3. 기본 구현</th><td>세션 재생, 상태 판별, 남은 시간 예측, 병상 카드를 만들었습니다</td><td>완료</td></tr>
+          <tr><th>4. 실행 테스트</th><td>재생, 파일 불러오기, 형식이 다른 파일, 탭 이동을 브라우저 자동 시험으로 확인했습니다. 스크립트 오류와 휴대폰 폭의 가로 넘침이 없었습니다</td><td>완료</td></tr>
+          <tr><th>5. 기능 확장</th><td>알림 기록, 모델 성능 탭, 전북 현황 탭, 동물병원 대상 전환을 더했습니다</td><td>완료</td></tr>
+          <tr><th>6. 최종 점검</th><td>공공데이터 파일을 내려받아 전북 현황 탭에서 확인하고 시연을 연습합니다</td><td>팀 진행</td></tr>
+        </tbody>
+      </table></div>
+      <div class="split" style="margin-top:52px">
+        <div>
+          <h3 class="h3">발표 흐름</h3>
+          <ol class="ol">
+            <li>해결하려는 문제: 순회 사이 10~30분의 공백과 전북의 간호인력 현황</li>
+            <li>사용한 데이터와 핵심 기능: 공공, 실측, 가상 데이터의 구분과 상태 판별, 남은 시간 예측</li>
+            <li>실제 서비스 시연</li>
+            <li>기대효과와 현재 한계: 가상 데이터 기준이라는 점과 실증 계획</li>
+          </ol>
+        </div>
+        <div>
+          <h3 class="h3">시연 순서</h3>
+          <ol class="ol">
+            <li>현황판을 엽니다. 병상 6개가 재생되고 가상 데이터 재생이라고 표시됩니다.</li>
+            <li>다음 이상으로 이동을 누릅니다. 이상이 생긴 병상이 맨 앞으로 오고 알림 기록에 확인할 것이 남습니다.</li>
+            <li>301호 3번을 고릅니다. 폐색 의심 구간에서 무게가 더 줄지 않는 것을 그래프로 보여 줍니다.</li>
+            <li>301호 2번을 고릅니다. 수액백이 크게 흔들려도 흔들림 감지로만 표시되고 알림이 가지 않습니다.</li>
+            <li>세션 파일을 불러옵니다. 형식이 다른 파일을 넣으면 빠진 열 이름이 안내됩니다.</li>
+            <li>모델 성능 탭과 전북 현황 탭을 보여 줍니다.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="effect">
+    <div class="container">
+      <div class="sec-head"><h2>기대효과와 현재 한계</h2><p>간호사는 병실에 가지 않아도 남은 양과 끝나는 시각을 알고, 이상이 생긴 병상에 먼저 갈 수 있습니다.</p></div>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>할 일</th><th>지금까지</th><th>서비스를 쓰면</th></tr></thead>
+        <tbody>
+          <tr><th>수액 확인</th><td>순회 때마다 눈으로 확인</td><td class="me">스테이션에서 모든 병상의 남은 양과 끝나는 시각 확인</td></tr>
+          <tr><th>이상 발견</th><td>다음 순회까지 10~30분 공백</td><td class="me">병상 위치와 이상 유형을 함께 알림</td></tr>
+          <tr><th>수액 교체</th><td>병실에 가 봐야 알 수 있음</td><td class="me">끝나는 예상 시각을 보고 동선을 미리 계획</td></tr>
+          <tr><th>흔들림</th><td>환자가 움직이면 무게 값이 출렁임</td><td class="me">흔들림으로 판정한 구간은 알리지 않음</td></tr>
+          <tr><th>기록</th><td>손으로 작성</td><td class="me">자동으로 저장해 인수인계에 활용</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">근무 1회(8시간)의 수액 확인 시간은 약 107분에서 약 13분으로 줄어드는 것으로 셈했습니다. 수액 병상 20개를 30분마다 20초씩 확인하는 경우와 교체할 때만 가는 경우를 비교한 가정 기반 예시이며, 실제 효과는 실증에서 측정합니다.</p>
+      <div class="split" style="margin-top:52px">
+        <div>
+          <h3 class="h3">현재 한계</h3>
+          <ul class="ck">
+            <li>모델 성능은 모두 가상 데이터 기준이며 임상 성능이 아닙니다.</li>
+            <li>과속과 라인당김 판별은 F1이 0.69와 0.61로 낮습니다.</li>
+            <li>가상 데이터의 흔들림 크기, 사건 빈도, 센서 잡음은 실측이 아니라 가정입니다.</li>
+            <li>데모는 저장된 세션을 재생합니다. 기기와 실시간으로 연결되어 있지 않습니다.</li>
+            <li>INFU RETRO는 감시하고 알리는 기기입니다. 유량을 제어하지 않으며 의료진의 확인을 대신하지 않습니다. 현재 시제품 단계이고 의료기기 인허가를 준비하고 있습니다.</li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="h3">제출 전에 팀에서 채울 것</h3>
+          <ul class="todo">
+            <li>공공데이터 파일을 내려받아 전북 현황 탭에서 확인하고 기준 시점을 적습니다.</li>
+            <li>실측 데이터의 파일 형식, 측정 항목, 수집 기간, 이용 조건을 적습니다.</li>
+            <li>팀원과 역할, 연락처를 적습니다.</li>
+            <li>시연할 컴퓨터에서 데모가 열리는지 확인하고 순서대로 연습합니다.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="container">
+    <p><b>INFUTECH</b> · INFU RETRO 해커톤 기획서 · 2026-12-30 기준</p>
+    <p>이 페이지의 학습 데이터와 모델 성능 수치는 물리 모델로 만든 가상 데이터에서 나온 값입니다. 실제 환자 측정값이나 임상 성능이 아닙니다.</p>
+    <p>출처: 전라일보 2026.5.6, 5.13(건강보험심사평가원 보건의료빅데이터개방시스템, 대한간호협회 분석) · 간호사신문 2026.8.21 · 원광대학교병원 등 현장 간호사 인터뷰 · 2024 AAHA Fluid Therapy Guidelines for Dogs and Cats</p>
+  </div>
+</footer>
+</body>
+</html>
